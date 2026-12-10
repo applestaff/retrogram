@@ -1,8 +1,8 @@
+<link rel="icon" type="image/png" href="favicon.png">
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8"><title>Retrogram</title>
-<link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{
   --bg:#fafafa;
@@ -73,7 +73,7 @@ button.alt{background:var(--surface-alt);color:var(--text)}#msg{margin-top:5px;f
         <img id="brand-logo" class="brand-logo" src="RetroGram-light.png" alt="RetroGram">
       </div>
       <nav class="nav">
-        <button id="nav-pop" class="active" onclick="setActive('nav-pop');load('/api/v1/feed/popular/')">Popular</button>
+        <button id="nav-pop" class="active" onclick="setActive('nav-pop');load(api('/api/v1/feed/popular/'))">Popular</button>
         <button id="nav-my" style="display:none" onclick="setActive('nav-my');myPosts()">My Posts</button>
         <button id="nav-search" onclick="setActive('nav-search');toggleSearch()">Search</button>
         <button id="nav-post" class="primary" style="display:none" onclick="togglePost()">+ New Post</button>
@@ -82,7 +82,7 @@ button.alt{background:var(--surface-alt);color:var(--text)}#msg{margin-top:5px;f
     </div>
 
     <div class="side-user">
-      <button id="theme-btn" class="alt" style="width:100%" onclick="toggleTheme()">Dark Mode</button>
+      <button id="theme-btn" class="alt" style="width:100%" onclick="toggleTheme()">🌙 Dark Mode</button>
       <div id="ur" class="side-profile" style="display:none">
         <img id="me-pfp" class="pfp" style="display:none">
         <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold;font-size:13px" id="who"></div>
@@ -127,6 +127,9 @@ button.alt{background:var(--surface-alt);color:var(--text)}#msg{margin-top:5px;f
 </div>
 
 <script>
+const API_BASE = "https://ig.sfproj.xyz";
+const api = (path) => `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+
 const dev=localStorage.getItem("dev")||("ios-"+Math.random().toString(36).slice(2));localStorage.setItem("dev",dev);
 const $=id=>document.getElementById(id),msg=$("msg");
 const fmtCmt=c=>`<div class="c-line"><img class="cpfp" src="${c.user?.profile_pic_url||""}" onerror="this.style.visibility='hidden'"><span><b>${c.user?.username||""}</b> ${c.text||""}</span></div>`;
@@ -134,7 +137,7 @@ async function sign(s){const k=await crypto.subtle.importKey("raw",new TextEncod
 
 function applyTheme(dark){
   document.body.classList.toggle("dark",dark);
-  $("theme-btn").textContent=dark?"Light Mode":"Dark Mode";
+  $("theme-btn").textContent=dark?"☀️ Light Mode":"🌙 Dark Mode";
   $("brand-logo").src=dark?"RetroGram-dark.png":"RetroGram-light.png";
 }
 function toggleTheme(){
@@ -164,7 +167,7 @@ async function register(){
   const f1=new FormData();Object.entries(p).forEach(([k,v])=>f1.append(k,v));
   const f2=new URLSearchParams(p),f3=new URLSearchParams({signed_body:await sign(JSON.stringify(p)),ig_sig_key_version:"4"});
   for(const opt of[{method:"POST",credentials:"include",body:f1},{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:f2},{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:f3}]){
-    const r=await fetch("/api/v1/accounts/create/",opt),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t),u=d.created_user||d.logged_in_user;
+    const r=await fetch(api("/api/v1/accounts/create/"),opt),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t),u=d.created_user||d.logged_in_user;
     if(d.status==="ok"&&u){localStorage.setItem("user",u.username);localStorage.setItem("uid",u.pk);toggleReg(false);msg.style.color="#2e7d32";msg.textContent="Account created!";sync();return}
     msg.style.color="#b71c1c";msg.textContent=d.message||JSON.stringify(d);return}
   msg.style.color="#b71c1c";msg.textContent="Register returned empty response."
@@ -175,13 +178,13 @@ async function login(){
   const f1=new FormData();f1.append("username",username);f1.append("password",password);f1.append("device_id",dev);
   const f2=new URLSearchParams({username,password,device_id:dev}),f3=new URLSearchParams({signed_body:await sign(JSON.stringify({username,password,device_id:dev,guid:dev})),ig_sig_key_version:"4"});
   for(const opt of[{method:"POST",credentials:"include",body:f1},{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:f2},{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:f3}]){
-    const r=await fetch("/api/v1/accounts/login/",opt),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t);
+    const r=await fetch(api("/api/v1/accounts/login/"),opt),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t);
     if(d.status==="ok"&&d.logged_in_user){localStorage.setItem("user",d.logged_in_user.username);localStorage.setItem("uid",d.logged_in_user.pk);if(d.logged_in_user.profile_pic_url)localStorage.setItem("pfp",d.logged_in_user.profile_pic_url);toggleReg(false);msg.style.color="#2e7d32";msg.textContent="Logged in!";sync();return}
     msg.style.color="#b71c1c";msg.textContent=d.message||JSON.stringify(d);return}
   msg.style.color="#b71c1c";msg.textContent="Login failed (empty HTTP 200)."
 }
 
-function logout(){localStorage.removeItem("user");localStorage.removeItem("uid");localStorage.removeItem("pfp");toggleEdit(false);togglePost(false);sync();msg.textContent="";setActive("nav-pop");load("/api/v1/feed/popular/")}
+function logout(){localStorage.removeItem("user");localStorage.removeItem("uid");localStorage.removeItem("pfp");toggleEdit(false);togglePost(false);sync();msg.textContent="";setActive("nav-pop");load(api("/api/v1/feed/popular/"))}
 
 function sync(){
   const u=localStorage.getItem("user"),p=localStorage.getItem("pfp");
@@ -239,7 +242,7 @@ async function uploadPost(e) {
     fd.append("upload_id", uid);
     fd.append("photo", blob, "photo.jpg");
 
-    const r = await fetch("/api/v1/media/upload/", {
+    const r = await fetch(api("/api/v1/media/upload/"), {
       method: "POST",
       credentials: "include",
       body: fd,
@@ -296,7 +299,7 @@ async function uploadPost(e) {
     let lastText = "";
 
     for (const attempt of attempts) {
-      const cr = await fetch("/api/v1/media/configure/", {
+      const cr = await fetch(api("/api/v1/media/configure/"), {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -331,14 +334,14 @@ async function uploadPost(e) {
 
 async function toggleEdit(s){
   const box=$("eb"),open=s!==undefined?s:box.style.display==="none";box.style.display=open?"block":"none";if(!open)return;
-  $("eu").value=localStorage.getItem("user")||"";const r=await fetch("/api/v1/accounts/current_user/?edit=true",{credentials:"include"}),t=await r.text();
+  $("eu").value=localStorage.getItem("user")||"";const r=await fetch(api("/api/v1/accounts/current_user/?edit=true"),{credentials:"include"}),t=await r.text();
   if(t&&!t.trim().startsWith("<")){const u=JSON.parse(t).user||{};$("en").value=u.full_name||"";$("eu").value=u.username||$("eu").value;$("ew").value=u.external_url||"";$("ee").value=u.email||"";$("ebio").value=u.biography||"";if(u.profile_pic_url){localStorage.setItem("pfp",u.profile_pic_url);sync()}}
 }
 
 async function uploadPfp(){
   const file=$("epfp").files[0];if(!file){msg.textContent="Pick an image first.";return}
   msg.style.color="var(--text-muted)";msg.textContent="Uploading PFP...";const fd=new FormData();fd.append("profile_pic",file,"pfp.jpg");
-  const r=await fetch("/api/v1/accounts/change_profile_picture/",{method:"POST",credentials:"include",body:fd}),t=await r.text();
+  const r=await fetch(api("/api/v1/accounts/change_profile_picture/"),{method:"POST",credentials:"include",body:fd}),t=await r.text();
   if(!t||t.trim().startsWith("<")){msg.style.color="#b71c1c";msg.textContent=`PFP upload failed (HTTP ${r.status}).`;return}
   const d=JSON.parse(t);if(d.status==="ok"&&d.user){localStorage.setItem("pfp",d.user.profile_pic_url||"");sync();msg.style.color="#2e7d32";msg.textContent="PFP updated!"}else{msg.style.color="#b71c1c";msg.textContent=d.message||JSON.stringify(d)}
 }
@@ -346,7 +349,7 @@ async function uploadPfp(){
 async function saveProfile(){
   const p={first_name:$("en").value.trim(),username:$("eu").value.trim(),external_url:$("ew").value.trim(),email:$("ee").value.trim(),biography:$("ebio").value.trim(),gender:"3",phone_number:""};msg.textContent="Saving...";
   for(const body of[new URLSearchParams(p),new URLSearchParams({signed_body:await sign(JSON.stringify(p)),ig_sig_key_version:"4"})]){
-    const r=await fetch("/api/v1/accounts/edit_profile/",{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body}),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t);
+    const r=await fetch(api("/api/v1/accounts/edit_profile/"),{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body}),t=await r.text();if(!t||t.trim().startsWith("<"))continue;const d=JSON.parse(t);
     if(d.status==="ok"&&d.user){localStorage.setItem("user",d.user.username);sync();toggleEdit(false);msg.style.color="#2e7d32";msg.textContent="Saved!";return}
     msg.style.color="#b71c1c";msg.textContent=d.message||JSON.stringify(d);return}
   msg.style.color="#b71c1c";msg.textContent="Empty response on save."
@@ -354,31 +357,31 @@ async function saveProfile(){
 
 async function search(){
   const q=$("q").value.trim();if(!q)return;$("feed").innerHTML="Searching...";
-  const r=await fetch(`/api/v1/users/search/?q=${encodeURIComponent(q)}`,{credentials:"include"}),users=(await r.json()).users||[];
-  $("feed").innerHTML=users.length?users.map(u=>`<div class="u-item" onclick="load('/api/v1/feed/user/${u.pk||u.id}/')"><img class="pfp" src="${u.profile_pic_url||""}" onerror="this.remove()"><b>@${u.username}</b></div>`).join(""):"No users."
+  const r=await fetch(api(`/api/v1/users/search/?q=${encodeURIComponent(q)}`),{credentials:"include"}),users=(await r.json()).users||[];
+  $("feed").innerHTML=users.length?users.map(u=>`<div class="u-item" onclick="load(api('/api/v1/feed/user/${u.pk||u.id}/'))"><img class="pfp" src="${u.profile_pic_url||""}" onerror="this.remove()"><b>@${u.username}</b></div>`).join(""):"No users."
 }
 
 async function myPosts(){
   let uid=localStorage.getItem("uid"),u=localStorage.getItem("user");
-  if(!uid&&u){const d=await(await fetch(`/api/v1/users/search/?q=${encodeURIComponent(u)}`,{credentials:"include"})).json();uid=(d.users||[]).find(x=>x.username.toLowerCase()===u.toLowerCase())?.pk;if(uid)localStorage.setItem("uid",uid)}
-  if(uid)load(`/api/v1/feed/user/${uid}/`)
+  if(!uid&&u){const d=await(await fetch(api(`/api/v1/users/search/?q=${encodeURIComponent(u)}`),{credentials:"include"})).json();uid=(d.users||[]).find(x=>x.username.toLowerCase()===u.toLowerCase())?.pk;if(uid)localStorage.setItem("uid",uid)}
+  if(uid)load(api(`/api/v1/feed/user/${uid}/`))
 }
 
 async function like(id,b){
   const on=b.classList.toggle("on"),c=$(`lk-${id}`);b.textContent=on?"♥":"♡";c.textContent=Math.max(0,(parseInt(c.textContent)||0)+(on?1:-1));
-  await fetch(`/api/v1/media/${id}/${on?"like":"unlike"}/`,{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({media_id:id})})
+  await fetch(api(`/api/v1/media/${id}/${on?"like":"unlike"}/`),{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({media_id:id})})
 }
 
 async function viewC(id,b){
   b.textContent="Loading...";for(const p of[`/api/v1/media/${id}/comments/`,`/api/v1/media/${id}/comments`]){
-    const r=await fetch(p,{credentials:"include"}),t=await r.text();if(!t||t.trim().startsWith("<"))continue;
+    const r=await fetch(api(p),{credentials:"include"}),t=await r.text();if(!t||t.trim().startsWith("<"))continue;
     const list=(JSON.parse(t).comments||[]);$(`cl-${id}`).innerHTML=list.length?list.map(fmtCmt).join(""):"No comments.";b.remove();return}
   b.textContent="No comments loaded."
 }
 
 async function addC(id){
   const inp=$(`ci-${id}`),text=inp.value.trim();if(!text)return;inp.value="";
-  const r=await fetch(`/api/v1/media/${id}/comment/`,{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({comment_text:text})});
+  const r=await fetch(api(`/api/v1/media/${id}/comment/`),{method:"POST",credentials:"include",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({comment_text:text})});
   if(r.ok)$(`cl-${id}`).innerHTML+=fmtCmt({user:{username:localStorage.getItem("user")||"you",profile_pic_url:localStorage.getItem("pfp")||""},text})
 }
 
@@ -386,11 +389,11 @@ async function load(url){
   $("feed").innerHTML="Loading...";const d=await(await fetch(url,{credentials:"include"})).json(),items=d.items||[];
   $("feed").innerHTML=items.length?items.map(i=>{
     const id=i.pk||i.id,rc=i.comments||i.preview_comments||[],cmts=rc.map(fmtCmt).join(""),cnt=i.comment_count||rc.length||"";
-    return `<div class="card"><div class="head" onclick="if(${!!i.user?.pk})load('/api/v1/feed/user/${i.user?.pk}/')"><img class="pfp" src="${i.user?.profile_pic_url||""}" onerror="this.remove()">${i.user?.username||""}</div><img class="photo" src="${i.image_versions2?.candidates?.[0]?.url||i.image_versions?.[0]?.url||""}"><div class="foot"><button class="lk ${i.has_liked?"on":""}" onclick="like('${id}',this)">${i.has_liked?"♥":"♡"}</button><b><span id="lk-${id}">${i.like_count??0}</span> likes</b><div><b>${i.user?.username||""}</b> ${i.caption?.text||""}</div><button class="vc" onclick="viewC('${id}',this)">View comments ${cnt?"("+cnt+")":""}</button><div class="cb" id="cl-${id}">${cmts}</div><div class="cr"><input id="ci-${id}" placeholder="Add comment..." onkeydown="if(event.key==='Enter')addC('${id}')"><button onclick="addC('${id}')">Post</button></div></div></div>`
+    return `<div class="card"><div class="head" onclick="if(${!!i.user?.pk})load(api('/api/v1/feed/user/${i.user?.pk}/'))"><img class="pfp" src="${i.user?.profile_pic_url||""}" onerror="this.remove()">${i.user?.username||""}</div><img class="photo" src="${i.image_versions2?.candidates?.[0]?.url||i.image_versions?.[0]?.url||""}"><div class="foot"><button class="lk ${i.has_liked?"on":""}" onclick="like('${id}',this)">${i.has_liked?"♥":"♡"}</button><b><span id="lk-${id}">${i.like_count??0}</span> likes</b><div><b>${i.user?.username||""}</b> ${i.caption?.text||""}</div><button class="vc" onclick="viewC('${id}',this)">View comments ${cnt?"("+cnt+")":""}</button><div class="cb" id="cl-${id}">${cmts}</div><div class="cr"><input id="ci-${id}" placeholder="Add comment..." onkeydown="if(event.key==='Enter')addC('${id}')"><button onclick="addC('${id}')">Post</button></div></div></div>`
   }).join(""):"No posts."
 }
 
-sync();load("/api/v1/feed/popular/");
+sync();load(api("/api/v1/feed/popular/"));
 </script>
 </body>
 </html>
